@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareLink</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0c0e14;
+    --surface: #161923;
+    --surface2: #1e2230;
+    --border: #252a3a;
+    --green: #4ade80;
+    --green-dim: #0f2a1a;
+    --red: #f87171;
+    --red-dim: #2a0f0f;
+    --yellow: #fbbf24;
+    --yellow-dim: #2a1f0a;
+    --text: #e4e8f0;
+    --text-muted: #5a6278;
+    --accent: #7c6af7;
+    --accent-dim: #1a1640;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Pages ── */
+  .page { display: none; min-height: 100vh; }
+  .page.active { display: flex; flex-direction: column; }
+
+  /* ── Auth Page ── */
+  #authPage {
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    position: relative;
+  }
+
+  .auth-bg {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(124,106,247,0.15) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 36px 32px;
+    position: relative;
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  .auth-logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  .auth-logo span { color: var(--accent); }
+
+  .auth-tagline {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-bottom: 32px;
+  }
+
+  .tab-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 24px;
+    gap: 4px;
+  }
+
+  .tab-btn {
+    padding: 9px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab-btn.active {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  .input-group {
+    margin-bottom: 14px;
+  }
+
+  .input-group label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+
+  .input-group input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .input-group input:focus { border-color: var(--accent); }
+
+  .primary-btn {
+    width: 100%;
+    padding: 13px;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+
+  .primary-btn:hover { opacity: 0.88; }
+  .primary-btn:active { transform: scale(0.98); }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .msg {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 12px;
+    text-align: center;
+    display: none;
+  }
+
+  .msg.error { background: var(--red-dim); color: var(--red); display: block; }
+  .msg.success { background: var(--green-dim); color: var(--green); display: block; }
+
+  /* ── Topbar ── */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .topbar-logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+  }
+
+  .topbar-logo span { color: var(--accent); }
+
+  .logout-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── Container ── */
+  .container {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+    flex: 1;
+  }
+
+  /* ── Add Parent Page ── */
+  .page-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 24px;
+    margin-bottom: 6px;
+  }
+
+  .page-sub {
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-bottom: 28px;
+  }
+
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+
+  .toggle-label {
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .toggle {
+    width: 44px;
+    height: 24px;
+    background: var(--border);
+    border-radius: 100px;
+    border: none;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.2s;
+  }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    background: white;
+    border-radius: 50%;
+    top: 3px;
+    left: 3px;
+    transition: transform 0.2s;
+  }
+
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { transform: translateX(20px); }
+
+  /* ── Dashboard Page ── */
+  .hero-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease forwards;
+  }
+
+  .hero-card::before {
+    content: '';
+    position: absolute;
+    top: -50px; right: -50px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(74,222,128,0.06) 0%, transparent 70%);
+  }
+
+  .parent-name {
+    font-family: 'DM Serif Display', serif;
+    font-size: 24px;
+    margin-bottom: 2px;
+  }
+
+  .parent-city {
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-bottom: 20px;
+  }
+
+  .checkin-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .status-icon {
+    width: 48px; height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .status-icon.ok { background: var(--green-dim); }
+  .status-icon.pending { background: var(--yellow-dim); }
+  .status-icon.miss { background: var(--red-dim); }
+
+  .status-label { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .status-sub { font-size: 11px; color: var(--text-muted); }
+  .c-ok { color: var(--green); }
+  .c-pending { color: var(--yellow); }
+  .c-miss { color: var(--red); }
+
+  .section-title {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 24px 0 10px;
+  }
+
+  .week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .day-cell {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .day-cell.ok { background: var(--green-dim); border-color: rgba(74,222,128,0.2); color: var(--green); }
+  .day-cell.miss { background: var(--red-dim); border-color: rgba(248,113,113,0.2); color: var(--red); }
+  .day-cell.pending { background: var(--yellow-dim); border-color: rgba(251,191,36,0.2); color: var(--yellow); }
+  .day-cell.today { box-shadow: 0 0 0 1px var(--accent); }
+  .day-dot { font-size: 14px; line-height: 1; }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  .stat-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 30px;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-label { font-size: 11px; color: var(--text-muted); }
+
+  .alert-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .alert-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .alert-icon {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: var(--red-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  .alert-info h4 { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+  .alert-info p { font-size: 11px; color: var(--text-muted); }
+
+  .empty-state {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .empty-emoji { font-size: 26px; margin-bottom: 8px; }
+
+  /* Parent selector */
+  .parent-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 16px;
+    scrollbar-width: none;
+  }
+
+  .parent-tab {
+    padding: 7px 16px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .parent-tab.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .add-parent-btn {
+    padding: 7px 16px;
+    border-radius: 100px;
+    border: 1px dashed var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .add-parent-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Loading */
+  .loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    gap: 14px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .secondary-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .secondary-btn:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- ── Auth Page ── -->
+<div id="authPage" class="page active">
+  <div class="auth-bg"></div>
+  <div class="auth-card">
+    <div class="auth-logo">Care<span>Link</span></div>
+    <div class="auth-tagline">Stay connected with your parents, always.</div>
+
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('login')">Login</button>
+      <button class="tab-btn" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+
+    <div id="loginForm">
+      <div class="input-group">
+        <label>Email</label>
+        <input type="email" id="loginEmail" placeholder="you@email.com" />
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" />
+      </div>
+      <button class="primary-btn" onclick="login()">Login →</button>
+    </div>
+
+    <div id="signupForm" style="display:none">
+      <div class="input-group">
+        <label>Full Name</label>
+        <input type="text" id="signupName" placeholder="Arunav Kumar" />
+      </div>
+      <div class="input-group">
+        <label>Email</label>
+        <input type="email" id="signupEmail" placeholder="you@email.com" />
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="signupPassword" placeholder="Min 6 characters" />
+      </div>
+      <button class="primary-btn" onclick="signup()">Create Account →</button>
+    </div>
+
+    <div id="authMsg" class="msg"></div>
+  </div>
+</div>
+
+<!-- ── Dashboard Page ── -->
+<div id="dashPage" class="page">
+  <div class="topbar">
+    <div class="topbar-logo">Care<span>Link</span></div>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+  <div class="container">
+    <div class="parent-tabs" id="parentTabs"></div>
+    <div id="dashContent">
+      <div class="loading"><div class="spinner"></div><span>Loading...</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Add Parent Page ── -->
+<div id="addParentPage" class="page">
+  <div class="topbar">
+    <div class="topbar-logo">Care<span>Link</span></div>
+    <button class="logout-btn" onclick="showDash()">← Back</button>
+  </div>
+  <div class="container">
+    <div class="page-title">Add a Parent</div>
+    <div class="page-sub">Register your parent's details to start monitoring.</div>
+
+    <div class="form-card">
+      <div class="input-group">
+        <label>Parent's Full Name</label>
+        <input type="text" id="pName" placeholder="Ramesh Kumar" />
+      </div>
+      <div class="input-group">
+        <label>Phone Number (with country code)</label>
+        <input type="tel" id="pPhone" placeholder="+918002933460" />
+      </div>
+      <div class="input-group">
+        <label>City</label>
+        <input type="text" id="pCity" placeholder="Jamshedpur" />
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Has smartphone?</span>
+        <button class="toggle" id="smartphoneToggle" onclick="toggleSmartphone()"></button>
+      </div>
+      <button class="primary-btn" style="margin-top:20px" onclick="addParent()">Add Parent →</button>
+      <div id="addParentMsg" class="msg"></div>
+    </div>
+
+    <div style="margin-top:16px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">📞 Check-in Number</div>
+      <div style="font-size:18px;font-weight:600;letter-spacing:1px">0951-388-6363</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Share this number with your parent. They missed call daily to check in.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Supabase Config ──
+  const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+  const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+  const API_BASE = 'https://carelink-production-9069.up.railway.app';
+
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let currentUser = null;
+  let parents = [];
+  let selectedParentId = null;
+  let hasSmartphone = false;
+
+  // ── Init ──
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      currentUser = session.user;
+      await showDash();
+    }
+  }
+
+  // ── Auth ──
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((b, i) => {
+      b.classList.toggle('active', (tab === 'login' && i === 0) || (tab === 'signup' && i === 1));
+    });
+    document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+    document.getElementById('signupForm').style.display = tab === 'signup' ? 'block' : 'none';
+    document.getElementById('authMsg').className = 'msg';
+  }
+
+  async function login() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const msg = document.getElementById('authMsg');
+
+    if (!email || !password) { showMsg(msg, 'error', 'Fill all fields'); return; }
+
+    const btn = document.querySelector('#loginForm .primary-btn');
+    btn.disabled = true; btn.textContent = 'Logging in...';
+
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+
+    btn.disabled = false; btn.textContent = 'Login →';
+
+    if (error) { showMsg(msg, 'error', error.message); return; }
+
+    currentUser = data.user;
+    await showDash();
+  }
+
+  async function signup() {
+    const name = document.getElementById('signupName').value.trim();
+    const email = document.getElementById('signupEmail').value.trim();
+    const password = document.getElementById('signupPassword').value;
+    const msg = document.getElementById('authMsg');
+
+    if (!name || !email || !password) { showMsg(msg, 'error', 'Fill all fields'); return; }
+    if (password.length < 6) { showMsg(msg, 'error', 'Password min 6 characters'); return; }
+
+    const btn = document.querySelector('#signupForm .primary-btn');
+    btn.disabled = true; btn.textContent = 'Creating account...';
+
+    const { data, error } = await sb.auth.signUp({
+      email, password,
+      options: { data: { full_name: name } }
+    });
+
+    btn.disabled = false; btn.textContent = 'Create Account →';
+
+    if (error) { showMsg(msg, 'error', error.message); return; }
+
+    showMsg(msg, 'success', 'Account created! Check email to verify, then login.');
+  }
+
+  async function logout() {
+    await sb.auth.signOut();
+    currentUser = null;
+    parents = [];
+    showPage('authPage');
+  }
+
+  // ── Dashboard ──
+  async function showDash() {
+    showPage('dashPage');
+    await loadParents();
+  }
+
+  async function loadParents() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+
+    const token = session.access_token;
+
+    try {
+      const res = await fetch(`${API_BASE}/my-parents`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      parents = data.parents || [];
+    } catch (e) {
+      parents = [];
+    }
+
+    renderParentTabs();
+
+    if (parents.length === 0) {
+      document.getElementById('dashContent').innerHTML = `
+        <div class="empty-state">
+          <div class="empty-emoji">👨‍👩‍👧</div>
+          <div style="font-weight:500;margin-bottom:6px">No parents added yet</div>
+          <div style="font-size:12px">Add your parent to start monitoring their daily check-ins.</div>
+        </div>
+        <button class="primary-btn" style="margin-top:12px" onclick="showPage('addParentPage')">+ Add Parent</button>
+      `;
+      return;
+    }
+
+    if (!selectedParentId) selectedParentId = parents[0].id;
+    await loadDashboard(selectedParentId);
+  }
+
+  function renderParentTabs() {
+    const container = document.getElementById('parentTabs');
+    container.innerHTML = parents.map(p => `
+      <button class="parent-tab ${p.id === selectedParentId ? 'active' : ''}"
+        onclick="selectParent('${p.id}')">
+        ${p.name.split(' ')[0]}
+      </button>
+    `).join('') + `<button class="add-parent-btn" onclick="showPage('addParentPage')">+ Add</button>`;
+  }
+
+  async function selectParent(id) {
+    selectedParentId = id;
+    renderParentTabs();
+    await loadDashboard(id);
+  }
+
+  async function loadDashboard(parentId) {
+    const content = document.getElementById('dashContent');
+    content.innerHTML = '<div class="loading"><div class="spinner"></div><span>Loading...</span></div>';
+
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/dashboard/${parentId}`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const data = await res.json();
+      renderDashboard(content, data);
+    } catch (e) {
+      content.innerHTML = '<div class="empty-state">Failed to load. Check connection.</div>';
+    }
+  }
+
+  function renderDashboard(container, data) {
+    const todayStatus = data.today_checkin ? 'ok' : 'pending';
+    const emoji = { ok: '✅', pending: '⏳', miss: '❌' };
+    const labels = {
+      ok: { text: 'Checked in today', sub: 'All good!', cls: 'c-ok' },
+      pending: { text: 'Awaiting check-in', sub: 'Expected by 9:00 AM', cls: 'c-pending' },
+      miss: { text: 'Missed check-in', sub: 'No check-in received', cls: 'c-miss' }
+    };
+    const st = labels[todayStatus];
+
+    const weekHTML = data.week.map(d => `
+      <div class="day-cell ${d.status} ${d.isToday ? 'today' : ''}">
+        <span class="day-dot">${d.status === 'ok' ? '✓' : d.status === 'miss' ? '✗' : '·'}</span>
+        <span>${d.day}</span>
+      </div>
+    `).join('');
+
+    const alertsHTML = data.alerts?.length > 0
+      ? data.alerts.map(a => `
+        <div class="alert-item">
+          <div class="alert-icon">🔔</div>
+          <div class="alert-info">
+            <h4>${a.message}</h4>
+            <p>${a.time}</p>
+          </div>
+        </div>
+      `).join('')
+      : `<div class="empty-state"><div class="empty-emoji">🎉</div>No alerts. All good!</div>`;
+
+    container.innerHTML = `
+      <div class="hero-card">
+        <div class="parent-name">${data.parent_name}</div>
+        <div class="parent-city">📍 ${data.city}</div>
+        <div class="checkin-row">
+          <div class="status-icon ${todayStatus}">${emoji[todayStatus]}</div>
+          <div>
+            <div class="status-label ${st.cls}">${st.text}</div>
+            <div class="status-sub">${st.sub}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">This Week</div>
+      <div class="week-grid">${weekHTML}</div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--green)">${data.compliance_7d}<span style="font-size:14px;color:var(--text-muted)">/7</span></div>
+          <div class="stat-label">Check-ins this week</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--accent)">${Math.round((data.compliance_7d/7)*100)}<span style="font-size:14px;color:var(--text-muted)">%</span></div>
+          <div class="stat-label">Compliance rate</div>
+        </div>
+      </div>
+
+      <div class="section-title">Recent Alerts</div>
+      <div class="alert-list">${alertsHTML}</div>
+
+      <button class="secondary-btn" onclick="loadDashboard('${data.parent_id || selectedParentId}')">↻ Refresh</button>
+    `;
+  }
+
+  // ── Add Parent ──
+  function toggleSmartphone() {
+    hasSmartphone = !hasSmartphone;
+    document.getElementById('smartphoneToggle').classList.toggle('on', hasSmartphone);
+  }
+
+  async function addParent() {
+    const name = document.getElementById('pName').value.trim();
+    const phone = document.getElementById('pPhone').value.trim();
+    const city = document.getElementById('pCity').value.trim();
+    const msg = document.getElementById('addParentMsg');
+
+    if (!name || !phone || !city) { showMsg(msg, 'error', 'Fill all fields'); return; }
+
+    const btn = document.querySelector('#addParentPage .primary-btn');
+    btn.disabled = true; btn.textContent = 'Adding...';
+
+    const { data: { session } } = await sb.auth.getSession();
+
+    try {
+      const res = await fetch(`${API_BASE}/register-parents`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          name, phone, city,
+          has_smartphone: hasSmartphone,
+          preferred_checkin_time: '09:00'
+        })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.detail || 'Failed');
+
+      showMsg(msg, 'success', `${name} added successfully!`);
+      setTimeout(() => showDash(), 1500);
+
+    } catch (e) {
+      showMsg(msg, 'error', e.message);
+    }
+
+    btn.disabled = false; btn.textContent = 'Add Parent →';
+  }
+
+  // ── Utils ──
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function showMsg(el, type, text) {
+    el.className = `msg ${type}`;
+    el.textContent = text;
+  }
+
+  init();
+</script>
+</body>
+</html>
