@@ -17,7 +17,11 @@ load_dotenv()
 app = FastAPI()
 @app.get("/app")
 def serve_frontend():
-    return FileResponse("index.html")
+    # File ka absolute path
+    html_path = os.path.join(os.path.dirname(__file__), "index.html")
+    if not os.path.exists(html_path):
+        return {"error": f"File not found at {html_path}"}
+    return FileResponse(html_path)
 
 # CORS — frontend se API call allow karne ke liye
 app.add_middleware(
