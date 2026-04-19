@@ -9,9 +9,15 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from pydantic import BaseModel
 import os
 import httpx
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+
 
 load_dotenv()
 app = FastAPI()
+@app.get("/app")
+def serve_frontend():
+    return FileResponse("index.html")
 
 # CORS — frontend se API call allow karne ke liye
 app.add_middleware(
