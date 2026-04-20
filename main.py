@@ -89,6 +89,55 @@ async def missed_call_checkin(request: Request):
         print(f"Error: {e}")
         raise HTTPException(status_code=400, detail=str(e))
 
+
+@app.post("/whatsapp-reply")
+async def whatsapp_reply(request: Request):
+    try:
+        form = await request.form()
+        from_number = form.get("From")  # whatsapp:+91XXXXXXXXXX
+        body = form.get("Body", "").strip().lower()
+
+        print(f"WhatsApp reply from: {from_number}, body: {body}")
+
+        if not from_number:
+            raise HTTPException(status_code=400, detail="Missing From number")
+
+        # Number clean karo
+        phone = from_number.replace("whatsapp:", "")
+
+        # Parent dhundho
+        result = supabase.table("parents").select("*").eq("phone", phone).execute()
+
+        if not result.data:
+            return {"status": "unknown"}
+
+        parent = result.data[0]
+        parent_id = parent["id"]
+        parent_name = parent["name"]
+
+        # Checkin log karo
+        supabase.table("checkins").insert({
+            "parent_id": parent_id,
+            "method": "whatsapp",
+            "status": "completed"
+        }).execute()
+
+        print(f"WhatsApp checkin logged for {parent_name}")
+
+        # Confirmation bhejo
+        if twilio_client:
+            twilio_client.messages.create(
+                body=f"CareLink: Check-in confirmed! {parent_name} ki family ko notify kar diya gaya.",
+                from_=f"whatsapp:{os.getenv('TWILIO_WHATSAPP_FROM', '+14155238886')}",
+                to=from_number
+            )
+
+        return {"status": "checkin logged"}
+
+    except Exception as e:
+        print(f"WhatsApp reply error: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+
 @app.post("/test-escalation")
 def test_escalation():
     check_missed_checkins()
@@ -187,6 +236,23 @@ def get_dashboard(parent_id: str, user=Depends(get_current_user)):
     }
 
 # ── Escalation ───────────────────────────────────────
+def send_morning_whatsapp():
+    print(f"Sending morning WhatsApp at {datetime.now()}")
+    parents_result = supabase.table("parents").select("*").execute()
+
+    for parent in parents_result.data:
+        if twilio_client:
+            try:
+                twilio_client.messages.create(
+                    body=f"🌅 CareLink: Namaskar {parent['name']} ji! Aaj theek hain? Reply karo *OK* ✅",
+                    from_=f"whatsapp:+14155238886",
+                    to=f"whatsapp:{parent['phone']}"
+                )
+                print(f"Morning message sent to {parent['name']}")
+            except Exception as e:
+                print(f"WhatsApp error for {parent['name']}: {e}")
+
+
 def check_missed_checkins():
     print(f"Running escalation check at... {datetime.now()}")
     today = date.today().isoformat()
@@ -209,7 +275,7 @@ def check_missed_checkins():
             # Auth user se phone nikalo
             try:
                 user_data = supabase.auth.admin.get_user_by_id(parent["user_id"])
-                child_phone = user_data.user.phone if user_data.user.phone else None
+                child_phone = user_data.user.phone if user_data.user.phone else "+918002933460"
                 child_name = user_data.user.email
             except:
                 child_phone = None
@@ -234,7 +300,8 @@ def check_missed_checkins():
                     print(f"SMS ERROR: {sms_error}")
 
 scheduler = BackgroundScheduler()
-scheduler.add_job(check_missed_checkins, 'cron', hour=21, minute=0)
+scheduler.add_job(send_morning_whatsapp, "cron", hour=9, minute=0)
+scheduler.add_job(check_missed_checkins, "cron", hour=21, minute=0)
 scheduler.start()
 
 @app.on_event("shutdown")
